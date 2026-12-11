@@ -65,6 +65,41 @@
     orderStatus = '';
   }
 
+  // --- renumbering (PREFIX_001, PREFIX_002… in the current order) ---
+  // Prefix defaults to whatever comes before the first "_" / "-" of the first photo, until edited
+  const detectPrefix = (filename?: string) => filename?.match(/^([A-Za-z0-9]+)[_-]/)?.[1] ?? '';
+  let prefix = '';
+  let prefixEdited = false;
+  let renumbering = false;
+  $: if (!prefixEdited) prefix = detectPrefix(photos[0]);
+  $: prefixValid = /^[A-Za-z0-9]{1,20}$/.test(prefix);
+
+  async function renumber() {
+    const width = Math.max(3, String(photos.length).length);
+    const example = `${prefix}_${'1'.padStart(width, '0')} … ${prefix}_${String(photos.length).padStart(width, '0')}`;
+    if (!confirm(`Rename all ${photos.length} files to ${example} in the order shown${orderDirty ? ' (this also saves the order)' : ''}?\n\n_mono suffixes are kept. Public photo links will change.`)) return;
+
+    renumbering = true;
+    orderStatus = 'Renaming…';
+    try {
+      const res = await fetch(`/admin/api/album/${album.id}/renumber`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ order: photos, prefix })
+      });
+      const json = await res.json().catch(() => null);
+      if (res.ok) {
+        orderStatus = `Renamed ${json.renamed} file${json.renamed === 1 ? '' : 's'}`;
+        orderDirty = false;
+        await invalidateAll();
+      } else {
+        orderStatus = json?.message ?? `Error ${res.status}`;
+      }
+    } finally {
+      renumbering = false;
+    }
+  }
+
   // --- uploads ---
   // Files go up in small chunks (see $lib/server/uploads.ts) so proxy body-size limits don't matter
   type Upload = { name: string; status: 'queued' | 'uploading' | 'processing' | 'done' | 'error'; message?: string };
@@ -150,6 +185,11 @@
     img.src = `/photos/${album.id}/${filename}`;
   }
 
+  // Same rule as the public pages: "mono" anywhere in the filename = black & white
+  const isMono = (filename: string) => filename.toLowerCase().includes('mono');
+  // Only a trailing _mono can be removed automatically
+  const canUnmarkMono = (filename: string) => /_mono\.[^.]+$/i.test(filename);
+
   const icons = { queued: '·', uploading: '↑', processing: '⚙', done: '✓', error: '✕' };
 
   let deleteConfirm = '';
@@ -186,7 +226,7 @@
       <input type="checkbox" bind:checked={overwrite} disabled={uploading} /> replace existing files with the same name
     </label>
   </p>
-  <p class="muted">Filename = photo title on the site. Include "mono" in the name for black &amp; white. Responsive sizes are generated automatically.</p>
+  <p class="muted">Filename = photo title on the site. Include "mono" in the name for black &amp; white, or use the B&amp;W button on a photo afterwards. Responsive sizes are generated automatically.</p>
   {#if uploads.length}
     <ul class="upload-list">
       {#each uploads as u}
@@ -197,10 +237,17 @@
 </div>
 
 <h2>Photos <span class="muted">— drag to reorder</span></h2>
-{#if photos.length > 1 || orderDirty || orderStatus}
+{#if photos.length || orderDirty || orderStatus}
   <div class="row" style="margin-bottom: 1rem">
     {#if photos.length > 1}
-      <button class="btn" on:click={sortByName}>Sort by name</button>
+      <button class="btn" on:click={sortByName} disabled={renumbering}>Sort by name</button>
+    {/if}
+    {#if photos.length}
+      <label class="muted" for="prefix" style="margin: 0">Prefix</label>
+      <input id="prefix" type="text" bind:value={prefix} on:input={() => (prefixEdited = true)}
+        maxlength="20" style="width: 6rem; margin: 0" disabled={renumbering} />
+      <button class="btn" on:click={renumber} disabled={!prefixValid || renumbering}
+        title="Rename files to PREFIX_001, PREFIX_002… in the order shown (keeps _mono)">Renumber files</button>
     {/if}
     {#if orderDirty}
       <button class="btn primary" on:click={saveOrder}>Save order</button>
@@ -229,6 +276,23 @@
       <div class="tools">
         <button class="btn small" title="Move earlier" disabled={i === 0} on:click={() => reorder(i, i - 1)}>←</button>
         <button class="btn small" title="Move later" disabled={i === photos.length - 1} on:click={() => reorder(i, i + 1)}>→</button>
+        <form method="POST" action="?/setMono" use:enhance={({ cancel }) => {
+          if (orderDirty) {
+            alert('Save or undo the order changes first.');
+            cancel();
+          }
+        }}>
+          <input type="hidden" name="filename" value={filename} />
+          <input type="hidden" name="mono" value={String(!isMono(filename))} />
+          <button
+            class="btn small"
+            class:primary={isMono(filename)}
+            disabled={isMono(filename) && !canUnmarkMono(filename)}
+            title={isMono(filename)
+              ? (canUnmarkMono(filename) ? 'Black & white — click to remove the _mono suffix' : '"mono" is part of the name — rename the file manually to unmark')
+              : 'Mark as black & white (renames the file to …_mono)'}
+          >B&amp;W</button>
+        </form>
         <span class="spacer"></span>
         <form method="POST" action="?/deletePhoto" use:enhance={({ cancel }) => {
           if (orderDirty || !confirm(`Delete ${filename}? It will be moved to the trash folder.`)) {

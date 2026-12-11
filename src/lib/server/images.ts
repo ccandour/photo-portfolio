@@ -61,6 +61,21 @@ export async function generateVariants(originalPath: string, albumId: string, fi
     }
 }
 
+/** Renames existing variants to match a renamed original. Missing ones are skipped (regenerate covers them). */
+export async function renameVariants(albumId: string, from: string, to: string): Promise<void> {
+    for (const width of RESPONSIVE_WIDTHS) {
+        const src = variantPaths(albumId, from, width);
+        const dest = variantPaths(albumId, to, width);
+        for (const key of ['webp', 'jpg'] as const) {
+            try {
+                await fs.rename(src[key], dest[key]);
+            } catch (e) {
+                if ((e as NodeJS.ErrnoException).code !== 'ENOENT') throw e;
+            }
+        }
+    }
+}
+
 export async function deleteVariants(albumId: string, filename: string): Promise<void> {
     for (const width of RESPONSIVE_WIDTHS) {
         const out = variantPaths(albumId, filename, width);

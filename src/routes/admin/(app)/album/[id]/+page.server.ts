@@ -1,7 +1,7 @@
 import { error, fail, redirect } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
 import { describeFsError } from '$lib/server/storage';
-import { AlbumError, deleteAlbum, deletePhoto, getAlbum, MAX_UPLOAD_BYTES, parseMetadata, regenerateVariants, updateMetadata } from '$lib/server/albums';
+import { AlbumError, deleteAlbum, deletePhoto, getAlbum, MAX_UPLOAD_BYTES, parseMetadata, regenerateVariants, setPhotoMono, updateMetadata } from '$lib/server/albums';
 
 export const load: PageServerLoad = async ({ params }) => {
     let album;
@@ -41,6 +41,15 @@ export const actions: Actions = {
             const filename = String((await request.formData()).get('filename') ?? '');
             await deletePhoto(params.id, filename);
             return `Moved ${filename} to trash`;
+        }),
+
+    setMono: async ({ params, request }) =>
+        run(async () => {
+            const form = await request.formData();
+            const filename = String(form.get('filename') ?? '');
+            const mono = form.get('mono') === 'true';
+            const renamed = await setPhotoMono(params.id, filename, mono);
+            return `${mono ? 'Marked' : 'Unmarked'} as mono: ${filename} → ${renamed}`;
         }),
 
     regenerate: async ({ params }) =>
