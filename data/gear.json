@@ -24,6 +24,17 @@
     "url": "https://fujifilm-x.com/global/products/cameras/finepix-f900exr/"
   },
   {
+    "type": "camera",
+    "name": "Panasonic Lumix TZ100",
+    "description": "A compact with a 1-inch sensor that fits in a jacket pocket. Good for days when I don't want to carry the main kit but still want proper image quality and plenty of zoom.",
+    "specs": [
+      "20.1MP 1\" MOS Sensor",
+      "Leica DC Vario-Elmarit 10x Zoom (25-250mm equivalent)",
+      "Electronic viewfinder + 3\" touchscreen",
+      "4K video and 4K Photo mode"
+    ]
+  },
+  {
     "type": "lens",
     "name": "Viltrox 56mm f/1.4",
     "description": "My autofocus lens when I want that creamy background blur. Great for isolating subjects and getting those portrait-style street shots.",
