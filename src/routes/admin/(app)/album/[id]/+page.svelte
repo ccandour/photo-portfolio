@@ -25,6 +25,20 @@
     orderStatus = '';
   }
 
+  // Natural order, so "IMG_2" comes before "IMG_10"
+  const byName = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
+
+  function sortByName() {
+    const sorted = [...photos].sort(byName.compare);
+    if (sorted.every((f, i) => f === photos[i])) {
+      orderStatus = 'Already sorted by name';
+      return;
+    }
+    photos = sorted;
+    orderDirty = true;
+    orderStatus = '';
+  }
+
   function onDrop(index: number) {
     if (dragIndex !== null) reorder(dragIndex, index);
     dragIndex = overIndex = null;
@@ -183,8 +197,11 @@
 </div>
 
 <h2>Photos <span class="muted">— drag to reorder</span></h2>
-{#if orderDirty || orderStatus}
+{#if photos.length > 1 || orderDirty || orderStatus}
   <div class="row" style="margin-bottom: 1rem">
+    {#if photos.length > 1}
+      <button class="btn" on:click={sortByName}>Sort by name</button>
+    {/if}
     {#if orderDirty}
       <button class="btn primary" on:click={saveOrder}>Save order</button>
       <button class="btn" on:click={resetOrder}>Undo</button>
